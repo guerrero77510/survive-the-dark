@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070505">
+<title>Survive the Dark</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23070505'/%3E%3Ccircle cx='16' cy='18' r='6' fill='%23e0782c'/%3E%3Ccircle cx='16' cy='18' r='2.6' fill='%23ffd9a0'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #070505;
+    --ink: #e9ddcb;
+    --dim: #8a7a68;
+    --ember: #e0782c;
+    --ember-hot: #ffb46a;
+    --line: rgba(233, 221, 203, 0.16);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    min-height: 100svh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* the only decoration: the low glow of a fire somewhere below the title */
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(60vmax 38vmax at 50% 108%, rgba(224, 120, 44, 0.22), transparent 62%),
+      radial-gradient(28vmax 16vmax at 50% 100%, rgba(255, 150, 70, 0.14), transparent 70%);
+    animation: breathe 5.5s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes breathe { 0%, 100% { opacity: 0.75; } 47% { opacity: 1; } 53% { opacity: 0.85; } }
+
+  main {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: clamp(2.6rem, 7vh, 4.5rem);
+    padding: 3rem 1.5rem;
+    text-align: center;
+  }
+  h1 {
+    font-weight: 300;
+    font-size: clamp(2.1rem, 7.2vw, 5.4rem);
+    letter-spacing: 0.32em;
+    margin-right: -0.32em; /* keep the spaced title optically centred */
+    line-height: 1.1;
+    text-shadow: 0 0 38px rgba(224, 120, 44, 0.28);
+  }
+  .options { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
+  .opt {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.45rem;
+    min-width: 12.5rem; padding: 1.15rem 1.8rem;
+    color: var(--ink); text-decoration: none;
+    background: rgba(12, 9, 8, 0.65);
+    border: 1px solid var(--line);
+    font: inherit; cursor: pointer;
+    transition: border-color 0.25s, background 0.25s, color 0.25s;
+  }
+  .opt b { font-weight: 500; font-size: 1.02rem; letter-spacing: 0.3em; margin-right: -0.3em; text-transform: uppercase; }
+  .opt small { font-size: 0.72rem; letter-spacing: 0.14em; color: var(--dim); }
+  .opt:hover, .opt:focus-visible {
+    outline: none;
+    border-color: var(--ember);
+    background: rgba(40, 18, 8, 0.7);
+  }
+  .opt:hover small, .opt:focus-visible small { color: var(--ember-hot); }
+  .opt.play { border-color: rgba(224, 120, 44, 0.55); }
+
+  footer {
+    position: relative;
+    padding: 1.4rem 1rem calc(1.4rem + env(safe-area-inset-bottom));
+    text-align: center;
+    font-size: 0.78rem; letter-spacing: 0.34em; margin-right: -0.34em;
+    color: var(--dim);
+  }
+
+  /* the game, inside this same page */
+  #stage {
+    position: fixed; inset: 0; z-index: 10;
+    background: #000;
+    display: none;
+  }
+  #stage.on { display: block; }
+  #unity-canvas { width: 100%; height: 100%; display: block; background: #000; outline: none; }
+  #loading {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem;
+    pointer-events: none;
+    transition: opacity 0.6s;
+  }
+  #loading.done { opacity: 0; }
+  #loading span { font-size: 0.8rem; letter-spacing: 0.4em; margin-right: -0.4em; color: var(--dim); }
+  #bar { width: min(18rem, 60vw); height: 1px; background: var(--line); overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; background: var(--ember); transition: width 0.3s; }
+  #close {
+    position: absolute; top: calc(0.7rem + env(safe-area-inset-top)); left: 0.7rem; z-index: 2;
+    width: 2.4rem; height: 2.4rem;
+    border: 1px solid var(--line); background: rgba(0, 0, 0, 0.45); color: var(--dim);
+    font: 300 1.4rem/1 inherit; cursor: pointer;
+    opacity: 0.35; transition: opacity 0.2s, color 0.2s;
+  }
+  #close:hover, #close:focus-visible { opacity: 1; color: var(--ink); outline: none; }
+
+  @media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
+</style>
+</head>
+<body>
+  <main>
+    <h1>SURVIVE THE DARK</h1>
+    <div class="options">
+      <button class="opt play" id="play" type="button"><b>Jugar</b><small>EN EL NAVEGADOR</small></button>
+      <a class="opt" id="dl-windows" href="downloads/SurviveTheDark-Windows.zip" download><b>Windows</b><small>ZIP · 113 MB</small></a>
+      <a class="opt" id="dl-android" href="downloads/SurviveTheDark-Android.apk" download><b>Android</b><small>APK</small></a>
+    </div>
+  </main>
+  <footer>MAN2577</footer>
+
+  <div id="stage" aria-hidden="true">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading"><div id="bar"><i></i></div><span id="status">CARGANDO</span></div>
+    <button id="close" type="button" aria-label="Volver">&times;</button>
+  </div>
+
+<script>
+(function () {
+  // A browser that refuses pointer lock (embedded frames, some privacy settings) rejects the request;
+  // Unity reports that as a fatal page error. Swallow it: the game still plays with the visible cursor.
+  var rpl = Element.prototype.requestPointerLock;
+  if (rpl) Element.prototype.requestPointerLock = function () {
+    try { var p = rpl.apply(this, arguments); if (p && p.catch) p.catch(function () {}); return p; } catch (e) {}
+  };
+
+  // On GitHub Pages (owner.github.io/repo/) the downloads live in the repository's latest release,
+  // because GitHub does not keep files over 100 MB in a repository; served anywhere else they stay relative.
+  var gh = location.hostname.match(/^([^.]+)\.github\.io$/), repo = location.pathname.split('/')[1];
+  if (gh && repo) Array.prototype.forEach.call(document.querySelectorAll('a[download]'), function (a) {
+    a.href = 'https://github.com/' + gh[1] + '/' + repo + '/releases/latest/download/' + a.getAttribute('href').split('/').pop();
+  });
+
+  var stage = document.getElementById('stage'), canvas = document.getElementById('unity-canvas');
+  var loading = document.getElementById('loading'), bar = document.querySelector('#bar i'), status = document.getElementById('status');
+  var instance = null, starting = false;
+  var build = 'play/Build/';
+
+  function enterFullscreen() {
+    var el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req || !/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)) return;
+    try {
+      var p = req.call(el);
+      if (p && p.then) p.then(function () { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function start() {
+    if (starting) return;
+    starting = true;
+    stage.classList.add('on'); stage.setAttribute('aria-hidden', 'false');
+    loading.classList.remove('done'); bar.style.width = '0'; status.textContent = 'CARGANDO';
+    enterFullscreen();
+    canvas.focus();
+    var go = function () {
+      createUnityInstance(canvas, {
+        dataUrl: build + 'play.data.unityweb',
+        frameworkUrl: build + 'play.framework.js.unityweb',
+        codeUrl: build + 'play.wasm.unityweb',
+        streamingAssetsUrl: 'play/StreamingAssets',
+        companyName: 'Man2577', productName: 'Survive the Dark', productVersion: '1.0',
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5)
+      }, function (p) { bar.style.width = Math.round(p * 100) + '%'; })
+      .then(function (u) { instance = u; loading.classList.add('done'); canvas.focus(); })
+      .catch(function (m) { status.textContent = String(m).toUpperCase().slice(0, 140); starting = false; });
+    };
+    if (window.createUnityInstance) return go();
+    var s = document.createElement('script');
+    s.src = build + 'play.loader.js';
+    s.onload = go;
+    s.onerror = function () { status.textContent = 'NO SE PUDO CARGAR'; starting = false; };
+    document.body.appendChild(s);
+  }
+
+  function stop() {
+    var done = function () {
+      instance = null; starting = false;
+      stage.classList.remove('on'); stage.setAttribute('aria-hidden', 'true');
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+      document.getElementById('play').focus();
+    };
+    if (instance) instance.Quit().then(done, done); else if (!starting) done();
+  }
+
+  document.getElementById('play').addEventListener('click', start);
+  document.getElementById('close').addEventListener('click', stop);
+})();
+</script>
+</body>
+</html>
